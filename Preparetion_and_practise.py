@@ -170,3 +170,54 @@ regs[2]=regs[0]+regs[1]
 print(regs)
 
 """
+#seventeenth Homework
+"""    
+val=0b01011010
+print(f"{(val>>2) & 0xFF:08b}")
+print(f"{(val<<2) & 0xFF:08b}")
+
+
+"""
+#Eighteenth Homework
+"""    
+def rotate_right(val,n):
+    n=n%8
+    turning=(val>>n) & 0xFF
+    addingfromleft=val<<(8-n) & 0xFF
+    return (turning | addingfromleft) & 0xFF
+    
+
+n=int(input("Enter an n value:"))
+value=0b10000001
+newbinary=rotate_right(value,n)
+print(f"{newbinary:08b}")
+
+"""
+#Nineteenth Homework
+"""
+instr = "2A3F"
+opcode = int(instr[0], 16)
+r = int(instr[1], 16)
+xy = int(instr[2:], 16)
+print(opcode, r, xy)
+#
+mem = [0] * 256
+regs = [0] * 16
+mem[0x3F] = 0x5A
+regs[0xA] = mem[xy]
+print(f"{regs[0xA]:02X}")
+"""
+#20th Homework
+"""
+regs[t] = regs[s]
+#
+regs[r] = (regs[s] + regs[t]) & 0xFF
+#
+regs[r] = (regs[s] | regs[t]) & 0xFF
+#
+regs[r] = (regs[s] & regs[t]) & 0xFF
+#
+regs[r] = (regs[s] ^ regs[t]) & 0xFF
+#
+regs[r] = rotate_right_8(regs[r], x)
+"""
