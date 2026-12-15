@@ -12,3 +12,23 @@ def decode_instruction(instr: str) -> dict:
         "t": int(instr[3], 16),
         "xy": int(instr[2:], 16),
     }
+def execute_b_ops(opcode: int, r: int, s: int, t: int, regs: list[int]) -> bool:
+    if opcode == 0x4:
+        regs[t] = regs[s] & 0xFF
+        return True
+    if opcode == 0x5:
+        regs[r] = (regs[s] + regs[t])
+        return True
+    if opcode == 0x7:
+        regs[r] = (regs[s] | regs[t]) & 0xFF
+        return True
+    if opcode == 0x8:
+        regs[r] = (regs[s] & regs[t]) & 0xFF
+        return True
+    if opcode == 0x9:
+        regs[r] = (regs[s] ^ regs[t]) & 0xFF
+        return True
+    if opcode == 0xA:
+        regs[r] = rotate_right_8(regs[r], s)
+        return True
+    return False
