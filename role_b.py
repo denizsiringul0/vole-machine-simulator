@@ -34,7 +34,7 @@ def execute_b_ops(opcode: int, r: int, s: int, t: int, regs: list[int]) -> bool:
     return False
 def run_b_instruction(instr: str, regs: list[int]) -> bool:
     parts = decode_instruction(instr)
-    execute_b_ops(
+    return execute_b_ops(
         parts["opcode"],
         parts["r"],
         parts["s"],
