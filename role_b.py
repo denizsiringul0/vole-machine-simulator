@@ -17,7 +17,7 @@ def execute_b_ops(opcode: int, r: int, s: int, t: int, regs: list[int]) -> bool:
         regs[t] = regs[s] & 0xFF
         return True
     if opcode == 0x5:
-        regs[r] = (regs[s] + regs[t])
+        regs[r] = (regs[s] + regs[t]) & 0xFF
         return True
     if opcode == 0x7:
         regs[r] = (regs[s] | regs[t]) & 0xFF
@@ -29,6 +29,15 @@ def execute_b_ops(opcode: int, r: int, s: int, t: int, regs: list[int]) -> bool:
         regs[r] = (regs[s] ^ regs[t]) & 0xFF
         return True
     if opcode == 0xA:
-        regs[r] = rotate_right_8(regs[r], s)
+        regs[r] = rotate_right_8(regs[r], t)
         return True
     return False
+def run_b_instruction(instr: str, regs: list[int]) -> bool:
+    parts = decode_instruction(instr)
+    execute_b_ops(
+        parts["opcode"],
+        parts["r"],
+        parts["s"],
+        parts["t"],
+        regs,
+    )
