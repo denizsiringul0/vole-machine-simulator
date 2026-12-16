@@ -1,0 +1,134 @@
+from float8 import float8_to_decimal
+
+
+def create_memory() -> list[int]:
+    """256 hücrelik (00..FF), her biri 1 bayt tutan bellek oluşturur."""
+    return [0] * 256
+
+
+def parse_program_lines(lines: list[str]) -> tuple[list[tuple[int, str]], list[str]]:
+    """
+    'ADDRESS: VALUE; yorum' formatındaki satırları ayrıştırır.
+    Hata varsa tüm hatalı satırları satır numaralarıyla döndürür.
+    """
+    entries: list[tuple[int, str]] = []
+    errors: list[str] = []
+
+    for line_no, raw_line in enumerate(lines, start=1):
+        code_part = raw_line.split(";", 1)[0].strip()
+        if not code_part:
+            continue
+
+        if ":" not in code_part:
+            errors.append(f"Line {line_no}: Missing ':' separator -> {raw_line.strip()}")
+            continue
+
+        addr_str, val_str = code_part.split(":", 1)
+        addr_str = addr_str.strip().upper()
+        val_str = val_str.strip().upper()
+
+        if len(addr_str) != 2 or any(c not in "0123456789ABCDEF" for c in addr_str):
+            errors.append(f"Line {line_no}: Invalid address '{addr_str}'")
+            continue
+
+        if len(val_str) not in (2, 4) or any(c not in "0123456789ABCDEF" for c in val_str):
+            errors.append(f"Line {line_no}: Invalid hex value '{val_str}'")
+            continue
+
+        addr = int(addr_str, 16)
+        byte_count = len(val_str) // 2
+        if addr + byte_count > 256:
+            errors.append(f"Line {line_no}: Address out of memory bounds '{addr_str}'")
+            continue
+
+        entries.append((addr, val_str))
+
+    return entries, errors
+
+
+def load_program_file(filepath: str, mem: list[int]) -> list[str]:
+    """Program dosyasını okur, hatalı satır yoksa belleğe yükler."""
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+    except OSError as exc:
+        return [f"File error: {exc}"]
+
+    entries, errors = parse_program_lines(lines)
+    if errors:
+        return errors
+
+    for addr, val_str in entries:
+        mem[addr] = int(val_str[0:2], 16) & 0xFF
+        if len(val_str) == 4:
+            mem[(addr + 1) & 0xFF] = int(val_str[2:4], 16) & 0xFF
+
+    return []
+
+
+def load_program(mem: list[int], instructions: list[str], start_addr: int = 0x00) -> None:
+    """Testler için komut listesini doğrudan belleğe yükler."""
+    addr = start_addr & 0xFF
+    for instr in instructions:
+        clean = instr.strip().upper()
+        if len(clean) != 4 or any(c not in "0123456789ABCDEF" for c in clean):
+            raise ValueError(f"Geçersiz komut: {instr}")
+        mem[addr] = int(clean[0:2], 16) & 0xFF
+        mem[(addr + 1) & 0xFF] = int(clean[2:4], 16) & 0xFF
+        addr = (addr + 2) & 0xFF
+
+
+def format_output_value(reg_val: int, mode: int) -> str:
+    """F (ROX) komutu için yazmaç değerini X moduna göre biçimlendirir."""
+    val = reg_val & 0xFF
+    if mode == 0:
+        return f"{val:02X}"
+    if mode == 1:
+        signed_val = val - 256 if val >= 128 else val
+        return str(signed_val)
+    if mode == 2:
+        return chr(val)
+    if mode == 3:
+        return str(float8_to_decimal(val))
+    raise ValueError(f"Invalid F output mode: {mode}")
+
+
+def execute_memory_io_op(
+    opcode: int,
+    r: int,
+    s: int,
+    t: int,
+    xy: int,
+    regs: list[int],
+    mem: list[int],
+    outputs: list[str],
+) -> tuple[bool, str]:
+    """Rol A sorumluluğundaki 1, 2, 3, D, E, F işlem kodlarını yürütür."""
+    if opcode == 0x1:  # LOAD R <- [XY]
+        regs[r] = mem[xy] & 0xFF
+        return True, f"R{r:X}<-{regs[r]:02X}"
+
+    if opcode == 0x2:  # LOAD R <- XY
+        regs[r] = xy & 0xFF
+        return True, f"R{r:X}<-{regs[r]:02X}"
+
+    if opcode == 0x3:  # STORE [XY] <- R
+        mem[xy] = regs[r] & 0xFF
+        return True, f"[{xy:02X}]<-{mem[xy]:02X}"
+
+    if opcode == 0xD:  # LOAD INDIRECT R <- [regs[S]]
+        target_addr = regs[s] & 0xFF
+        regs[r] = mem[target_addr] & 0xFF
+        return True, f"R{r:X}<-{regs[r]:02X} (from [{target_addr:02X}])"
+
+    if opcode == 0xE:  # STORE INDIRECT [regs[S]] <- R
+        target_addr = regs[s] & 0xFF
+        mem[target_addr] = regs[r] & 0xFF
+        return True, f"[{target_addr:02X}]<-{mem[target_addr]:02X}"
+
+    if opcode == 0xF:  # OUTPUT R with mode X=t
+        formatted = format_output_value(regs[r], t)
+        outputs.append(formatted)
+        return True, f"OUT({formatted})"
+
+    return False, ""
