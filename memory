@@ -1,0 +1,53 @@
+from pathlib import Path
+import sys
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from cpu import run_machine
+from memory import create_memory, load_program, parse_program_lines
+
+
+def test_memory_and_io_commands() -> None:
+    mem = create_memory()
+    regs = [0] * 16
+
+    program = [
+        "210A",  # 00: R1 <- 0x0A (10)
+        "2220",  # 02: R2 <- 0x20 (hedef bellek adresi)
+        "E120",  # 04: [R2] ([0x20]) <- R1 (0x0A)  [R=1, S=2]
+        "D320",  # 06: R3 <- [R2] ([0x20]) = 0x0A  [R=3, S=2]
+        "F300",  # 08: R3'ü hex yazdır -> "0A"
+        "F301",  # 0A: R3'ü işaretli ondalık yazdır -> "10"
+        "B300",  # 0C: R3 == R0 (0x0A == 0x00) False -> atlamaz
+        "C000",  # 0E: HALT
+    ]
+
+    load_program(mem, program, start_addr=0x00)
+    result = run_machine(mem, regs, start_pc=0x00)
+
+    assert regs[1] == 0x0A
+    assert mem[0x20] == 0x0A
+    assert regs[3] == 0x0A
+    assert result["outputs"] == ["0A", "10"]
+    assert result["stop_reason"] == "HALT at PC=0E"
+    assert result["pc"] == 0x0E
+
+
+def test_invalid_program_lines() -> None:
+    bad_lines = [
+        "00:2005; gecerli satir",
+        "ZZ:2005; hatali adres",
+        "02 2005; iki nokta eksik",
+    ]
+    _, errors = parse_program_lines(bad_lines)
+    assert len(errors) == 2
+    assert "Line 2" in errors[0]
+    assert "Line 3" in errors[1]
+
+
+if __name__ == "__main__":
+    test_memory_and_io_commands()
+    test_invalid_program_lines()
+    print("All memory and Role A tests passed.")
